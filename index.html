@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Key of Assem Salam · Lebanese Heritage House</title>
+<link rel="shortcut icon" href="TemplateData/favicon.ico">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0b09; color: #f3e6cf; font-family: Georgia, "Times New Roman", serif; overflow: hidden; }
+  #unity-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; background: #0d0b09; }
+  #intro { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; background: radial-gradient(ellipse at center, #2a2118 0%, #0d0b09 70%); z-index: 2; }
+  .kicker { color: #e8b84a; letter-spacing: .18em; font-size: 14px; font-family: Arial, sans-serif; }
+  h1 { font-size: clamp(32px, 6vw, 72px); margin: 14px 0 8px; color: #f6e7c8; letter-spacing: .02em; }
+  .tag { font-style: italic; font-size: 20px; opacity: .9; margin-bottom: 26px; }
+  .note { font-family: Arial, sans-serif; font-size: 14px; opacity: .75; max-width: 560px; line-height: 1.5; }
+  #bar { width: min(520px, 80vw); height: 8px; background: #3a2f24; border-radius: 4px; overflow: hidden; margin: 26px 0 10px; }
+  #fill { width: 0; height: 100%; background: #e8b84a; transition: width .2s; }
+  #status { font-family: Arial, sans-serif; font-size: 14px; min-height: 20px; }
+  #mobile { display: none; color: #ffcf7a; font-family: Arial, sans-serif; margin-top: 18px; max-width: 520px; line-height: 1.5; }
+  #fs { position: fixed; right: 14px; bottom: 14px; z-index: 3; display: none; background: rgba(0,0,0,.55); color: #f3e6cf; border: 1px solid #6b5640; border-radius: 6px; padding: 8px 12px; font: 13px Arial, sans-serif; cursor: pointer; }
+  #warn { position: fixed; top: 0; left: 0; right: 0; z-index: 4; font: 14px Arial, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="intro">
+  <div class="kicker">ZOQAQ EL-BLAT · BEIRUT</div>
+  <h1>The Key of Assem Salam</h1>
+  <div class="tag">A Lebanese Heritage House · AUB × UNESCO</div>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="status">Loading…</div>
+  <div class="note">Best on a computer with Chrome or Edge, keyboard and mouse. The house is a full-quality 3D scan, so the first load is about 450&nbsp;MB and can take a few minutes.</div>
+  <div id="mobile">This game needs a computer with a keyboard and mouse. Please open this link on a laptop or desktop.</div>
+</div>
+<button id="fs">⛶ Fullscreen</button>
+<div id="warn"></div>
+<script>
+(function () {
+  var PARTS = ["WebBuild.data.part00", "WebBuild.data.part01", "WebBuild.data.part02", "WebBuild.data.part03", "WebBuild.data.part04"];           // the game data, split into parts under 100 MB for GitHub
+  var TOTAL = 418282986;           // bytes
+  var canvas = document.getElementById("unity-canvas");
+  var fill = document.getElementById("fill");
+  var status = document.getElementById("status");
+  var mb = function (b) { return (b / 1048576).toFixed(0); };
+
+  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+    document.getElementById("mobile").style.display = "block";
+    status.textContent = "";
+    document.getElementById("bar").style.display = "none";
+    return;
+  }
+
+  function showBanner(msg, type) {
+    var w = document.getElementById("warn"), d = document.createElement("div");
+    d.textContent = msg;
+    d.style.cssText = "padding:10px;background:" + (type == "error" ? "#b3261e" : "#8a6d1a");
+    w.appendChild(d);
+    if (type != "error") setTimeout(function () { w.removeChild(d); }, 5000);
+  }
+
+  // 1) download the game data parts (this is most of the waiting) and join them
+  var loaded = new Array(PARTS.length).fill(0);
+  function setProgress(p, text) { fill.style.width = (100 * p).toFixed(1) + "%"; status.textContent = text; }
+  function getPart(i) {
+    return fetch("Build/parts/" + PARTS[i]).then(function (res) {
+      if (!res.ok) throw new Error("Could not download " + PARTS[i] + " (" + res.status + ")");
+      var reader = res.body.getReader(), chunks = [];
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return new Blob(chunks);
+          chunks.push(r.value);
+          loaded[i] += r.value.length;
+          var sum = loaded.reduce(function (a, b) { return a + b; }, 0);
+          setProgress(0.85 * sum / TOTAL, "Downloading the house… " + mb(sum) + " / " + mb(TOTAL) + " MB");
+          return pump();
+        });
+      }
+      return pump();
+    });
+  }
+  // two parts at a time
+  var blobs = new Array(PARTS.length), next = 0;
+  function worker() {
+    if (next >= PARTS.length) return Promise.resolve();
+    var i = next++;
+    return getPart(i).then(function (b) { blobs[i] = b; return worker(); });
+  }
+  Promise.all([worker(), worker()]).then(function () {
+    var dataUrl = URL.createObjectURL(new Blob(blobs));
+    setProgress(0.85, "Opening the house…");
+    // 2) start Unity with the joined data
+    var s = document.createElement("script");
+    s.src = "Build/WebBuild.loader.js";
+    s.onload = function () {
+      createUnityInstance(canvas, {
+        dataUrl: dataUrl,
+        frameworkUrl: "Build/WebBuild.framework.js.unityweb",
+        codeUrl: "Build/WebBuild.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "AUB",
+        productName: "The Key of Assem Salam",
+        productVersion: "1.0",
+        showBanner: showBanner,
+        cacheControl: function () { return "no-store"; }
+      }, function (p) {
+        setProgress(0.85 + 0.15 * p, p < 1 ? "Opening the house… " + Math.round(p * 100) + "%" : "Starting…");
+      }).then(function (unity) {
+        document.getElementById("intro").style.display = "none";
+        var fs = document.getElementById("fs");
+        fs.style.display = "block";
+        fs.onclick = function () { unity.SetFullscreen(1); };
+        canvas.focus();
+      }).catch(function (e) { status.textContent = "Sorry, the game could not start: " + e; });
+    };
+    document.body.appendChild(s);
+  }).catch(function (e) { status.textContent = "Download failed: " + e.message + " — please refresh the page."; });
+})();
+</script>
+</body>
+</html>
