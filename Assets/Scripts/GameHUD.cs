@@ -67,14 +67,16 @@ public class GameHUD : MonoBehaviour
         var dot = Panel("Crosshair", transform, new Vector2(0.5f, 0.5f), new Vector2(6, 6), Vector2.zero, new Color(1, 1, 1, 0.8f));
 
         // Interaction prompt, just above the item bar
-        promptPanel = Panel("Prompt", transform, new Vector2(0.5f, 0f), new Vector2(520, 48), new Vector2(0, 190), new Color(0, 0, 0, 0.55f));
+        promptPanel = Panel("Prompt", transform, new Vector2(0.5f, 0f), new Vector2(640, 48), new Vector2(0, 200), new Color(0, 0, 0, 0.55f));
         promptText = Label("Text", promptPanel.transform, 26, TextAnchor.MiddleCenter, Color.white);
+        promptText.supportRichText = true;
         promptPanel.SetActive(false);
 
         // Controls hint, top-left, fades after a while
-        var hintPanel = Panel("ControlsHint", transform, new Vector2(0f, 1f), new Vector2(560, 44), new Vector2(300, -40), new Color(0, 0, 0, 0.45f));
+        // (top centre, so it doesn't cover the objective at the top-left)
+        var hintPanel = Panel("ControlsHint", transform, new Vector2(0.5f, 1f), new Vector2(760, 44), new Vector2(0, -40), new Color(0, 0, 0, 0.45f));
         hintText = Label("Text", hintPanel.transform, 20, TextAnchor.MiddleCenter, Color.white);
-        hintText.text = "WASD walk  ·  Mouse look  ·  Shift faster  ·  E interact  ·  Esc free mouse";
+        hintText.text = "WASD walk  ·  Mouse look  ·  Shift faster  ·  Click or E to interact  ·  Esc pause";
         hintHideTime = Time.time + 12f;
 
         // Dialogue box, above the item bar
@@ -127,9 +129,11 @@ public class GameHUD : MonoBehaviour
 
     public void SetPrompt(string text)
     {
-        bool show = !string.IsNullOrEmpty(text);
+        // Don't stack the prompt on top of subtitles or a dialogue box.
+        bool talking = DialogueOpen || (SubtitleUI.Instance != null && SubtitleUI.Instance.Showing);
+        bool show = !string.IsNullOrEmpty(text) && !talking;
         if (promptPanel.activeSelf != show) promptPanel.SetActive(show);
-        if (show) promptText.text = "[E]  " + text;
+        if (show) promptText.text = "<b>[Click / E]</b>  " + text;
     }
 
     public void ShowDialogue(IList<Line> newLines, Action finished = null)
@@ -166,6 +170,13 @@ public class GameHUD : MonoBehaviour
                  || (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState == CursorLockMode.Locked);
         // Ignore the same E press that opened the dialogue.
         if (next && Time.frameCount > openedFrame) Advance();
+        else if (kb != null && kb.escapeKey.wasPressedThisFrame && Time.frameCount > openedFrame)
+        {
+            // Esc closes the message (and doesn't also open the pause menu).
+            GameState.LastCloseFrame = Time.frameCount;
+            lineIndex = lines.Count - 1;
+            Advance();
+        }
     }
 
     int openedFrame;

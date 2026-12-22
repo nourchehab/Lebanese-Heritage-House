@@ -6,7 +6,16 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Scenes/HeritageGame.unity
+    guid: c626c0696a4292249ae63ffd3f4b7314
+  - enabled: 0
+    path: Assets/Scenes/ConnectingRoom.unity
+    guid: d76d07ca5b81d414f8bf967ad3d5a428
+  - enabled: 0
+    path: Assets/Scenes/Courtyard.unity
+    guid: c57e1895b78dbd944800e3cf2f882e9d
+  - enabled: 0
+    path: Assets/Scenes/MainHall.unity
+    guid: 8e1fee158f7373f449709c10724e74a9
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

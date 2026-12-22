@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9dfe4d0c2804ad94ea83f6b3f854227e, type: 3}
+  m_Name: SfxSettings
+  m_EditorClassIdentifier: Assembly-CSharp::SfxSettings
+  master: 1
+  walking: 0.55
+  button: 0.8
+  page: 0.9
+  door: 0.9
+  fire: 0.8
+  ambienceOutside: 0.45
+  ambienceInside: 0.08
+  ambienceFade: 1.5
+  oculus: 0.9
+  coinFlip: 0.9
+  coinLand: 0.9

@@ -37,3 +37,18 @@ desktop.ini
 *.aab
 *.unitypackage
 crashlytics-build.properties
+
+# Web build (published separately on the gh-pages branch)
+[Ww]eb[Bb]uild/
+
+# Helper output
+RepoTools.log
+RepoPush.log
+FacadeLamp.txt
+push_to_github.bat
+/*.txt
+/*.csv
+/CourtyardTop.png
+/push_retry.bat
+RepoPush2.log
+RepoStatus.log

@@ -19,7 +19,7 @@ public class ItemRevealUI : MonoBehaviour
     public bool Busy => revealing || infoOpen;
 
     const float Duration = 2f;           // whole reveal animation
-    const float InfoAutoCloseSeconds = 20f;
+    const float InfoAutoCloseSeconds = 40f;
 
     Font font;
     AudioSource audioSource;
@@ -108,7 +108,7 @@ public class ItemRevealUI : MonoBehaviour
         var ir = (RectTransform)infoPanel.transform;
         ir.anchorMin = ir.anchorMax = new Vector2(0.5f, 0f);
         ir.pivot = new Vector2(0.5f, 0f);
-        ir.sizeDelta = new Vector2(760, 190);
+        ir.sizeDelta = new Vector2(860, 250);
         ir.anchoredPosition = new Vector2(0, 180);
         var bg = infoPanel.GetComponent<Image>();
         bg.color = new Color(0.08f, 0.06f, 0.05f, 0.9f);
@@ -117,14 +117,14 @@ public class ItemRevealUI : MonoBehaviour
 
         infoTitle = NewText("Title", ir, 26, new Color(0.95f, 0.78f, 0.45f), FontStyle.Bold);
         infoTitle.alignment = TextAnchor.UpperLeft;
-        Inset(infoTitle.rectTransform, 24, 14, 24, 140);
+        Inset(infoTitle.rectTransform, 24, 14, 24, 200);
         infoBody = NewText("Body", ir, 22, Color.white, FontStyle.Normal);
         infoBody.alignment = TextAnchor.UpperLeft;
         Inset(infoBody.rectTransform, 24, 50, 24, 34);
         var close = NewText("Close", ir, 18, new Color(1, 1, 1, 0.6f), FontStyle.Normal);
         close.alignment = TextAnchor.LowerRight;
         close.text = "[E] close";
-        Inset(close.rectTransform, 24, 150, 20, 10);
+        Inset(close.rectTransform, 24, 210, 20, 10);
         infoPanel.SetActive(false);
     }
 
@@ -233,7 +233,7 @@ public class ItemRevealUI : MonoBehaviour
         if (sound != null) audioSource.PlayOneShot(sound);
 
         // Where the slot is on screen (same layout as ItemBar), relative to the centre.
-        Vector2 slotPos = new Vector2(-280f + 12f + 48f + slot * (96f + 14f), -540f + 28f + 12f + 48f);
+        Vector2 slotPos = slot >= 0 ? ItemBar.SlotCentre(slot) + new Vector2(0f, -540f) : new Vector2(0f, -620f);
 
         float t = 0f;
         while (t < Duration)
@@ -261,7 +261,7 @@ public class ItemRevealUI : MonoBehaviour
             {
                 float f = EaseInCubic(leave);
                 pos = Vector2.Lerp(pos, slotPos, f);
-                scale = Mathf.Lerp(pop, 96f / 450f, f);
+                scale = Mathf.Lerp(pop, slot >= 0 ? 96f / 450f : 0.05f, f);
                 twist = Mathf.Lerp(twist, 360f, f);
             }
             item.rectTransform.anchoredPosition = pos;

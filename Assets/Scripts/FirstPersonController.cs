@@ -28,8 +28,11 @@ public class FirstPersonController : MonoBehaviour
     public float maxDrop = 0.6f;
     public LayerMask groundMask = ~0;
 
-    /// <summary>When true (e.g. during dialogue) the player can't move or look.</summary>
+    /// <summary>When true (menus, pop-ups, item reveals) the player can't move or look.</summary>
     public bool InputLocked { get; set; }
+
+    /// <summary>When true (e.g. while the guard talks) the player can't walk but can still look around.</summary>
+    public bool MovementLocked { get; set; }
 
     CharacterController controller;
     float pitch;
@@ -48,7 +51,7 @@ public class FirstPersonController : MonoBehaviour
         }
     }
 
-    void Start() => SetCursorCaptured(true);
+    void Start() => SetCursorCaptured(GameFlow.Instance == null || !GameFlow.Instance.MenuOpen);
 
     void OnDestroy()
     {
@@ -66,9 +69,10 @@ public class FirstPersonController : MonoBehaviour
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
 
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        bool menuOpen = (GameFlow.Instance != null && GameFlow.Instance.MenuOpen) || GameState.UIOpen;
+        if (GameFlow.Instance == null && keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             SetCursorCaptured(false);
-        else if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+        else if (!menuOpen && mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             SetCursorCaptured(true);
 
         bool canControl = !InputLocked && Cursor.lockState == CursorLockMode.Locked;
@@ -93,7 +97,7 @@ public class FirstPersonController : MonoBehaviour
 
         // Walk
         Vector3 move = Vector3.zero;
-        if (canControl && keyboard != null)
+        if (canControl && !MovementLocked && keyboard != null)
         {
             float x = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1 : 0)
                     - (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1 : 0);
@@ -120,6 +124,24 @@ public class FirstPersonController : MonoBehaviour
         move.y = verticalVelocity * Time.deltaTime;
 
         controller.Move(move);
+        UpdateFootsteps();
+    }
+
+    // Footsteps: the "walking" sound loops while the player walks on the ground and stops at once
+    // when they stand still, leave the ground or the game is paused. Volume: SfxSettings.walking.
+    AudioSource footsteps;
+    float airTime;
+
+    void UpdateFootsteps()
+    {
+        if (footsteps == null) footsteps = Sfx.Source(gameObject, "walking", true);
+        Vector3 v = controller.velocity; v.y = 0f;
+        airTime = controller.isGrounded ? 0f : airTime + Time.deltaTime;
+        bool paused = Time.timeScale == 0f || (GameFlow.Instance != null && GameFlow.Instance.MenuOpen);
+        bool walking = !paused && airTime < 0.1f && v.magnitude > 0.2f && v.magnitude < 15f;
+        footsteps.volume = SfxSettings.I.walking * SfxSettings.I.master;
+        if (walking) { if (!footsteps.isPlaying) footsteps.Play(); }
+        else if (footsteps.isPlaying) footsteps.Stop();
     }
 
     bool HasGroundAt(Vector3 position)
@@ -138,5 +160,43 @@ public class FirstPersonController : MonoBehaviour
         transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
         verticalVelocity = 0f;
         controller.enabled = true;
+    }
+
+    /// <summary>Turns the player and camera to look at a point.</summary>
+    public void LookAt(Vector3 point)
+    {
+        Vector3 eye = cameraPivot != null ? cameraPivot.position : transform.position + Vector3.up * 1.6f;
+        Vector3 d = point - eye;
+        float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        pitch = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -maxPitch, maxPitch);
+        if (cameraPivot != null) cameraPivot.localEulerAngles = new Vector3(pitch, 0f, 0f);
+    }
+
+    /// <summary>Editor test helper: stands the player next to a point (on free floor) looking at it.</summary>
+    public bool StandNear(Vector3 point, float distance)
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            float a = i * 22.5f * Mathf.Deg2Rad;
+            for (float dist = distance; dist <= distance + 1.2f; dist += 0.4f)
+            {
+                Vector3 flat = point + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * dist;
+                if (!Physics.Raycast(flat + Vector3.up * 2.5f, Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                Vector3 feet = hit.point;
+                if (Mathf.Abs(feet.y - (point.y - 0.0f)) > 2.5f) continue;
+                float r = controller.radius;
+                Vector3 bottom = feet + Vector3.up * (r + 0.1f), top = feet + Vector3.up * (controller.height - r);
+                if (Physics.CheckCapsule(bottom, top, r, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                // the line of sight must be clear
+                Vector3 eye = feet + Vector3.up * 1.6f;
+                if (Physics.Linecast(eye, point, out var block, ~(1 << 2), QueryTriggerInteraction.Ignore) && (block.point - point).magnitude > 0.35f) continue;
+                Vector3 centre = feet - (controller.center - Vector3.up * (controller.height * 0.5f));
+                TeleportTo(centre, 0f);
+                LookAt(point);
+                return true;
+            }
+        }
+        return false;
     }
 }
