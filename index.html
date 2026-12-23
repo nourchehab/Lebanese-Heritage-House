@@ -36,8 +36,9 @@
 <div id="warn"></div>
 <script>
 (function () {
+  var ENGINE = ["Build/WebBuild.wasm.unityweb", "Build/WebBuild.framework.js.unityweb"];
   var PARTS = ["WebBuild.data.part00", "WebBuild.data.part01", "WebBuild.data.part02", "WebBuild.data.part03", "WebBuild.data.part04"];           // the game data, split into parts under 100 MB for GitHub
-  var TOTAL = 418282986;           // bytes
+  var TOTAL = 418282986 + 8674555 + 81356;           // bytes
   var canvas = document.getElementById("unity-canvas");
   var fill = document.getElementById("fill");
   var status = document.getElementById("status");
@@ -59,7 +60,8 @@
   }
 
   // 1) download the game data parts (this is most of the waiting) and join them
-  var loaded = new Array(PARTS.length).fill(0);
+  var URLS = PARTS.map(function (p) { return "Build/parts/" + p; }).concat(ENGINE);
+  var loaded = new Array(URLS.length).fill(0);
   function setProgress(p, text) { fill.style.width = (100 * p).toFixed(1) + "%"; status.textContent = text; }
   // Downloads one part; if the connection drops it waits and continues from where it stopped.
   function getPart(i) {
@@ -67,7 +69,7 @@
     function attempt() {
       var have = loaded[i];
       var opts = have > 0 ? { headers: { Range: "bytes=" + have + "-" } } : {};
-      return fetch("Build/parts/" + PARTS[i], opts).then(function (res) {
+      return fetch(URLS[i], opts).then(function (res) {
         if (have > 0 && res.status === 200) { chunks = []; loaded[i] = 0; }      // server ignored the range: start over
         else if (!res.ok) throw new Error("HTTP " + res.status);
         var reader = res.body.getReader();
@@ -92,23 +94,32 @@
     return attempt();
   }
   // two parts at a time
-  var blobs = new Array(PARTS.length), next = 0;
+  var blobs = new Array(URLS.length), next = 0;
   function worker() {
-    if (next >= PARTS.length) return Promise.resolve();
+    if (next >= URLS.length) return Promise.resolve();
     var i = next++;
     return getPart(i).then(function (b) { blobs[i] = b; return worker(); });
   }
   Promise.all([worker(), worker()]).then(function () {
-    var dataUrl = URL.createObjectURL(new Blob(blobs));
+    var n = PARTS.length;
+    var dataUrl = URL.createObjectURL(new Blob(blobs.slice(0, n)));
+    var codeUrl = URL.createObjectURL(blobs[n]);
+    var frameworkUrl = URL.createObjectURL(blobs[n + 1]);
     setProgress(0.85, "Opening the house…");
     // 2) start Unity with the joined data
-    var s = document.createElement("script");
-    s.src = "Build/WebBuild.loader.js";
-    s.onload = function () {
+    var loaderTries = 0;
+    function addLoader() {
+      var s = document.createElement("script");
+      s.src = "Build/WebBuild.loader.js" + (loaderTries ? "?r=" + loaderTries : "");
+      s.onerror = function () { if (++loaderTries < 30) setTimeout(addLoader, 3000); else status.textContent = "Could not load the game. Please refresh the page."; };
+      s.onload = startUnity;
+      document.body.appendChild(s);
+    }
+    function startUnity() {
       createUnityInstance(canvas, {
         dataUrl: dataUrl,
-        frameworkUrl: "Build/WebBuild.framework.js.unityweb",
-        codeUrl: "Build/WebBuild.wasm.unityweb",
+        frameworkUrl: frameworkUrl,
+        codeUrl: codeUrl,
         streamingAssetsUrl: "StreamingAssets",
         companyName: "AUB",
         productName: "The Key of Assem Salam",
@@ -124,8 +135,8 @@
         fs.onclick = function () { unity.SetFullscreen(1); };
         canvas.focus();
       }).catch(function (e) { status.textContent = "Sorry, the game could not start: " + e; });
-    };
-    document.body.appendChild(s);
+    }
+    addLoader();
   }).catch(function (e) { status.textContent = "Download failed: " + e.message + " — please refresh the page."; });
 })();
 </script>
