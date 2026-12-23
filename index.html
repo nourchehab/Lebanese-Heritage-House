@@ -61,22 +61,35 @@
   // 1) download the game data parts (this is most of the waiting) and join them
   var loaded = new Array(PARTS.length).fill(0);
   function setProgress(p, text) { fill.style.width = (100 * p).toFixed(1) + "%"; status.textContent = text; }
+  // Downloads one part; if the connection drops it waits and continues from where it stopped.
   function getPart(i) {
-    return fetch("Build/parts/" + PARTS[i]).then(function (res) {
-      if (!res.ok) throw new Error("Could not download " + PARTS[i] + " (" + res.status + ")");
-      var reader = res.body.getReader(), chunks = [];
-      function pump() {
-        return reader.read().then(function (r) {
-          if (r.done) return new Blob(chunks);
-          chunks.push(r.value);
-          loaded[i] += r.value.length;
-          var sum = loaded.reduce(function (a, b) { return a + b; }, 0);
-          setProgress(0.85 * sum / TOTAL, "Downloading the house… " + mb(sum) + " / " + mb(TOTAL) + " MB");
-          return pump();
-        });
-      }
-      return pump();
-    });
+    var chunks = [], tries = 0;
+    function attempt() {
+      var have = loaded[i];
+      var opts = have > 0 ? { headers: { Range: "bytes=" + have + "-" } } : {};
+      return fetch("Build/parts/" + PARTS[i], opts).then(function (res) {
+        if (have > 0 && res.status === 200) { chunks = []; loaded[i] = 0; }      // server ignored the range: start over
+        else if (!res.ok) throw new Error("HTTP " + res.status);
+        var reader = res.body.getReader();
+        function pump() {
+          return reader.read().then(function (r) {
+            if (r.done) return new Blob(chunks);
+            chunks.push(r.value);
+            loaded[i] += r.value.length;
+            tries = 0;
+            var sum = loaded.reduce(function (a, b) { return a + b; }, 0);
+            setProgress(0.85 * sum / TOTAL, "Downloading the house… " + mb(sum) + " / " + mb(TOTAL) + " MB");
+            return pump();
+          });
+        }
+        return pump();
+      }).catch(function (e) {
+        if (++tries > 60) throw e;
+        status.textContent = "Connection lost, retrying… (" + mb(loaded.reduce(function (a, b) { return a + b; }, 0)) + " MB kept)";
+        return new Promise(function (ok) { setTimeout(ok, 3000); }).then(attempt);
+      });
+    }
+    return attempt();
   }
   // two parts at a time
   var blobs = new Array(PARTS.length), next = 0;
