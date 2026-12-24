@@ -52,3 +52,5 @@ push_to_github.bat
 /push_retry.bat
 RepoPush2.log
 RepoStatus.log
+/repo_script.bat
+RepoScript.log
